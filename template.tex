@@ -1,0 +1,48 @@
+\documentclass[pagenumber=true,foldmarks=true,fromalign=center,
+fromrule=aftername,parskip=full,addrfield=true,enlargefirstpage,
+fromphone=true,fromemail=true,11pt]{scrlttr2}
+
+\usepackage[T1]{fontenc}
+\usepackage{textcomp}
+\usepackage[utf8x]{inputenc}
+\usepackage[ngerman]{babel}
+\usepackage{pdfpages}
+\usepackage{fouriernc}
+
+\setkomafont{backaddress}{\normalfont}
+\setkomavar{fromname}{}
+\setkomavar{fromaddress}{}
+\setkomavar{fromphone}{}
+\setkomavar{fromemail}{}
+\setkomavar{signature}{}
+
+% Remove addrfield and move textbody up.
+% \KOMAoptions{addrfield=false}
+% \makeatletter
+% \@setplength{refvpos}{\useplength{toaddrvpos}}
+% \makeatletter
+
+% Add post stamp to addrfield.
+% \newcommand\BackgroundPic{%
+% \begin{tikzpicture}[overlay,shift={(current page.north west)}]
+%   \node[anchor=south east,xshift=100mm,yshift=-85mm]{%
+%   \includegraphics{}};
+% \end{tikzpicture}}
+
+\begin{document}
+% \AddToShipoutPicture*{\BackgroundPic}
+\begin{letter}{}
+
+  \setkomavar{subject}{}
+
+  \opening{}
+
+
+
+  \closing{Mit freundlichen Grüßen}
+
+  % \encl{}
+
+\end{letter}
+\end{document}
+

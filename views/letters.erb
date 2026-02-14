@@ -1,0 +1,26 @@
+<div class="letters-page">
+  <h1>Meine Briefe</h1>
+
+  <% if @letters.empty? %>
+    <div class="empty-state">
+      <p>Noch keine Briefe vorhanden.</p>
+      <a href="/letters/new" class="btn btn-primary">Ersten Brief erstellen</a>
+    </div>
+  <% else %>
+    <div class="letters-list">
+      <% @letters.each do |letter| %>
+        <div class="letter-card" data-id="<%= letter['id'] %>">
+          <div class="letter-card-body">
+            <h3><%= letter['recipient'].to_s.split("\n").first || 'Ohne Empfänger' %></h3>
+            <p class="letter-subject"><%= letter['subject'].to_s.empty? ? 'Kein Betreff' : letter['subject'] %></p>
+            <p class="letter-date"><%= letter['updated_at'] ? Time.parse(letter['updated_at']).strftime('%d.%m.%Y %H:%M') : '' %></p>
+          </div>
+          <div class="letter-card-actions">
+            <a href="/letters/<%= letter['id'] %>" class="btn btn-small">Bearbeiten</a>
+            <button class="btn btn-small btn-danger" onclick="deleteLetter('<%= letter['id'] %>')">Löschen</button>
+          </div>
+        </div>
+      <% end %>
+    </div>
+  <% end %>
+</div>

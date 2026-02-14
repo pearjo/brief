@@ -1,0 +1,120 @@
+<div class="editor-page">
+  <form id="letter-form" class="letter-paper">
+
+    <!-- Sender (Letterhead) -->
+    <div class="sender-block">
+      <div class="field-row">
+        <div class="field">
+          <label for="fromname">Name</label>
+          <input type="text" id="fromname" name="fromname" value="<%= @letter['fromname'] %>" placeholder="Max Mustermann">
+        </div>
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label for="fromaddress">Adresse</label>
+          <textarea id="fromaddress" name="fromaddress" rows="3" placeholder="Musterstraße 1&#10;12345 Musterstadt"><%= @letter['fromaddress'] %></textarea>
+        </div>
+      </div>
+      <div class="field-row two-col">
+        <div class="field">
+          <label for="fromphone">Telefon</label>
+          <input type="text" id="fromphone" name="fromphone" value="<%= @letter['fromphone'] %>" placeholder="+49 123 456789">
+        </div>
+        <div class="field">
+          <label for="fromemail">E-Mail</label>
+          <input type="email" id="fromemail" name="fromemail" value="<%= @letter['fromemail'] %>" placeholder="max@example.de">
+        </div>
+      </div>
+    </div>
+
+    <hr class="divider">
+
+    <!-- Recipient -->
+    <div class="recipient-block">
+      <div class="field">
+        <label for="recipient">Empfänger</label>
+        <textarea id="recipient" name="recipient" rows="5" placeholder="Firma / Name&#10;z.Hd. Ansprechpartner&#10;Straße Nr.&#10;PLZ Ort"><%= @letter['recipient'] %></textarea>
+      </div>
+    </div>
+
+    <!-- Subject -->
+    <div class="subject-block">
+      <div class="field">
+        <label for="subject">Betreff</label>
+        <input type="text" id="subject" name="subject" value="<%= @letter['subject'] %>" placeholder="Betreff des Briefes">
+      </div>
+    </div>
+
+    <!-- Opening -->
+    <div class="opening-block">
+      <div class="field">
+        <label for="opening">Anrede</label>
+        <input type="text" id="opening" name="opening" value="<%= @letter['opening'] %>" placeholder="Sehr geehrte Damen und Herren,">
+      </div>
+    </div>
+
+    <!-- Body -->
+    <div class="body-block">
+      <div class="field">
+        <label for="body">Brieftext</label>
+        <textarea id="body" name="body" rows="14" placeholder="Ihr Brieftext..."><%= @letter['body'] %></textarea>
+      </div>
+    </div>
+
+    <!-- Closing -->
+    <div class="closing-block">
+      <div class="field">
+        <label for="closing">Grußformel</label>
+        <input type="text" id="closing" name="closing" value="<%= @letter['closing'] %>" placeholder="Mit freundlichen Grüßen">
+      </div>
+    </div>
+
+    <!-- Signature -->
+    <div class="signature-block">
+      <div class="field">
+        <label for="signature">Unterschrift (Name)</label>
+        <input type="text" id="signature" name="signature" value="<%= @letter['signature'] %>" placeholder="Wird vom Absendernamen übernommen">
+      </div>
+    </div>
+
+    <!-- Enclosures (toggle) -->
+    <div class="enclosures-block">
+      <label class="toggle-label">
+        <input type="checkbox" id="enclosures-toggle" <% unless @letter['enclosures'].to_s.empty? %>checked<% end %>>
+        Anlagen hinzufügen
+      </label>
+      <div class="field enclosures-field" id="enclosures-wrapper" style="<%= @letter['enclosures'].to_s.empty? ? 'display:none' : '' %>">
+        <textarea id="enclosures" name="enclosures" rows="2" placeholder="Anlage 1&#10;Anlage 2"><%= @letter['enclosures'] %></textarea>
+      </div>
+    </div>
+
+    <hr class="divider">
+
+    <!-- Actions -->
+    <div class="actions-bar">
+      <div class="actions-left">
+        <button type="button" class="btn btn-primary" id="btn-save">Speichern</button>
+      </div>
+      <div class="actions-right">
+        <button type="button" class="btn btn-secondary" id="btn-preview">Vorschau (PDF)</button>
+        <button type="button" class="btn btn-secondary" id="btn-download">Herunterladen</button>
+      </div>
+    </div>
+  </form>
+
+  <!-- PDF Preview -->
+  <div id="pdf-preview" class="pdf-preview" style="display:none">
+    <div class="pdf-preview-header">
+      <span>PDF Vorschau</span>
+      <button type="button" class="btn btn-small" onclick="closePdfPreview()">Schließen</button>
+    </div>
+    <iframe id="pdf-iframe" class="pdf-iframe"></iframe>
+  </div>
+
+  <!-- Status Messages -->
+  <div id="status-message" class="status-message" style="display:none"></div>
+</div>
+
+<script>
+  window.letterId = <%= @letter['id'] ? "'#{@letter['id']}'" : 'null' %>;
+</script>

@@ -1,0 +1,10 @@
+services:
+  letter:
+    build: .
+    ports:
+      - "4567:4567"
+    volumes:
+      - ./data:/app/data
+      - ./template.tex:/app/template.tex
+    environment:
+      - RACK_ENV=production
