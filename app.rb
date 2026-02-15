@@ -85,10 +85,19 @@ class LetterApp < Sinatra::Base
     def prepare_body(text)
       return '' if text.nil? || text.empty?
       text = text.gsub("\r\n", "\n").gsub("\r", "\n").strip
-      # Double newline → paragraph break, single newline → line break
-      text.gsub(/\n{2,}/, "\n\n").split("\n\n").map do |paragraph|
-        paragraph.gsub("\n", " \\\\\\\\ ")
-      end.join("\n\n")
+
+      # Split into LaTeX environment blocks and plain text.
+      # Environment blocks (\begin{...}...\end{...}) are passed through as-is.
+      parts = text.split(/(\\begin\{[^}]+\}.*?\\end\{[^}]+\})/m)
+      parts.map do |part|
+        if part.match?(/\A\\begin\{/)
+          part
+        else
+          part.gsub(/\n{2,}/, "\n\n").split("\n\n").map do |paragraph|
+            paragraph.gsub("\n", " \\\\\\\\ ")
+          end.join("\n\n")
+        end
+      end.join
     end
 
     def prepare_multiline(text)
