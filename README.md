@@ -2,10 +2,12 @@
 
 A self-hosted, containerized WYSIWYG-like editor for LaTeX letters. Designed for family members without LaTeX knowledge — just fill in the fields and get a professionally typeset PDF.
 
+![Briefeditor](screenshot.png)
+
 ## Features
 
 - Visual letter editor mirroring the structure of a German formal letter (DIN 5008 via KOMA-Script `scrlttr2`)
-- Formatting toolbar (bold, italic, underline, bullet list, line break) that inserts LaTeX commands
+- Formatting toolbar (bold, italic, underline, small capitals, bullet list) that inserts LaTeX commands
 - Live PDF preview and download
 - Save and manage multiple letters
 - Elegant dark UI with serif typography on white paper
