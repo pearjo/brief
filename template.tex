@@ -10,11 +10,12 @@ fromphone=true,fromemail=true,11pt]{scrlttr2}
 \usepackage{fouriernc}
 
 \setkomafont{backaddress}{\normalfont}
-\setkomavar{fromname}{}
-\setkomavar{fromaddress}{}
-\setkomavar{fromphone}{}
-\setkomavar{fromemail}{}
-\setkomavar{signature}{}
+\setkomavar{fromname}{%%FROMNAME%%}
+\setkomavar{fromaddress}{%%FROMADDRESS%%}
+\setkomavar{fromphone}{%%FROMPHONE%%}
+\setkomavar{fromemail}{%%FROMEMAIL%%}
+\setkomavar{yourref}{%%YOURREF%%}
+  \setkomavar{signature}{%%SIGNATURE%%}
 
 % Remove addrfield and move textbody up.
 % \KOMAoptions{addrfield=false}
@@ -31,18 +32,20 @@ fromphone=true,fromemail=true,11pt]{scrlttr2}
 
 \begin{document}
 % \AddToShipoutPicture*{\BackgroundPic}
-\begin{letter}{}
+\begin{letter}{%%RECIPIENT%%}
 
-  \setkomavar{subject}{}
+  \setkomavar{subject}{%%SUBJECT%%}
 
-  \opening{}
+  \opening{%%OPENING%%}
 
+%%BODY%%
 
+  \closing{%%CLOSING%%}
 
-  \closing{Mit freundlichen Grüßen}
-
-  % \encl{}
+  %%ENCLOSURES%%
 
 \end{letter}
-\end{document}
 
+%%ATTACHMENTS%%
+
+\end{document}

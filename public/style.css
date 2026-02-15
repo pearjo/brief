@@ -296,6 +296,33 @@ main {
   line-height: 1.7;
 }
 
+.field select {
+  width: 100%;
+  font-family: 'EB Garamond', serif;
+  font-size: 1.05rem;
+  color: var(--text);
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  padding: 0.4rem 0.15rem;
+  outline: none;
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%23718096'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.3rem center;
+}
+
+.field select:focus {
+  border-bottom-color: var(--accent);
+}
+
+.author-selector {
+  margin-bottom: 0.5rem;
+}
+
 .field-row {
   margin-bottom: 0.3rem;
 }
@@ -322,7 +349,7 @@ main {
   margin-bottom: 1.5rem;
 }
 
-.subject-block input {
+#subject {
   font-weight: 700;
   font-size: 1.1rem;
 }
@@ -365,6 +392,39 @@ main {
 
 .enclosures-field {
   margin-top: 0.6rem;
+}
+
+/* === Attachments === */
+.attachments-block {
+  margin-top: 1rem;
+}
+
+.attachments-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin-bottom: 0.6rem;
+}
+
+.attachment-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.4rem 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.015);
+}
+
+.attachment-name {
+  font-family: 'Inter', -apple-system, sans-serif;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  letter-spacing: 0.02em;
+}
+
+.attachment-upload {
+  margin-top: 0.3rem;
 }
 
 /* === Header Formatting Toolbar === */
@@ -431,6 +491,58 @@ main {
   width: 100%;
   height: 80vh;
   border: none;
+}
+
+/* === Error Modal === */
+.error-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  background: rgba(0, 0, 0, 0.6);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem;
+}
+
+.error-modal-content {
+  background: var(--white);
+  border-radius: 4px;
+  width: 100%;
+  max-width: 720px;
+  max-height: 80vh;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.2);
+}
+
+.error-modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.8rem 1.2rem;
+  border-bottom: 1px solid var(--border);
+  font-family: 'Inter', -apple-system, sans-serif;
+  font-size: 0.75rem;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.15em;
+  color: var(--danger);
+}
+
+.error-modal-log {
+  padding: 1.2rem;
+  overflow: auto;
+  flex: 1;
+  font-family: 'SF Mono', 'Menlo', 'Consolas', monospace;
+  font-size: 0.75rem;
+  line-height: 1.6;
+  color: var(--text);
+  white-space: pre-wrap;
+  word-break: break-word;
+  margin: 0;
 }
 
 /* === Status Message === */

@@ -17,9 +17,14 @@ class LetterApp < Sinatra::Base
   TEMPLATE_PATH = File.join(__dir__, 'template.tex')
 
   LETTER_FIELDS = %w[
-    fromname fromaddress fromphone fromemail
+    fromname fromaddress fromphone fromemail yourref
     recipient subject opening body closing enclosures signature
   ].freeze
+
+  UPLOADS_DIR = File.join(DATA_DIR, 'uploads')
+
+  AUTHOR_FIELDS = %w[fromname fromaddress fromphone fromemail].freeze
+  AUTHORS_PATH = File.join(DATA_DIR, 'authors.json')
 
   helpers do
     def data_dir
@@ -27,87 +32,125 @@ class LetterApp < Sinatra::Base
       DATA_DIR
     end
 
+    # --- Authors ---
+
+    def load_authors
+      return [] unless File.exist?(AUTHORS_PATH)
+      JSON.parse(File.read(AUTHORS_PATH))
+    rescue JSON::ParserError
+      []
+    end
+
+    def save_authors(authors)
+      FileUtils.mkdir_p(DATA_DIR)
+      File.write(AUTHORS_PATH, JSON.pretty_generate(authors))
+    end
+
+    def find_author(id)
+      load_authors.find { |a| a['id'] == id }
+    end
+
+    # --- Letters ---
+
     def load_letter(id)
       path = File.join(data_dir, "#{id}.json")
       return nil unless File.exist?(path)
       JSON.parse(File.read(path))
     end
 
+    def letter_uploads_dir(letter_id)
+      dir = File.join(UPLOADS_DIR, letter_id)
+      FileUtils.mkdir_p(dir)
+      dir
+    end
+
     def save_letter(id, fields)
       letter = { 'id' => id, 'updated_at' => Time.now.iso8601 }
       LETTER_FIELDS.each { |f| letter[f] = fields[f].to_s }
+      # Preserve existing attachments list, will be updated by upload/delete routes
+      existing = load_letter(id)
+      letter['attachments'] = existing ? (existing['attachments'] || []) : []
       File.write(File.join(data_dir, "#{id}.json"), JSON.pretty_generate(letter))
       letter
     end
 
     def all_letters
-      Dir.glob(File.join(data_dir, '*.json')).map do |f|
+      Dir.glob(File.join(data_dir, '*.json')).reject { |f| f == AUTHORS_PATH }.map do |f|
         JSON.parse(File.read(f))
       end.sort_by { |l| l['updated_at'] || '' }.reverse
     end
 
-    def escape_latex(text)
+    # --- Template ---
+
+    def prepare_body(text)
       return '' if text.nil? || text.empty?
-      # Preserve intentional LaTeX commands by replacing only dangerous bare chars
-      text
-        .gsub('\\', '\textbackslash{}')
-        .gsub(/(?<!\\textbackslash)\{/, '\\{')
-        .gsub(/(?<!\\textbackslash)\}/, '\\}')
-        .gsub('&', '\\&')
-        .gsub('%', '\\%')
-        .gsub('$', '\\$')
-        .gsub('#', '\\#')
-        .gsub('_', '\\_')
-        .gsub('~', '\\textasciitilde{}')
-        .gsub('^', '\\textasciicircum{}')
+      text = text.gsub("\r\n", "\n").gsub("\r", "\n").strip
+      # Double newline → paragraph break, single newline → line break
+      text.gsub(/\n{2,}/, "\n\n").split("\n\n").map do |paragraph|
+        paragraph.gsub("\n", " \\\\\\\\ ")
+      end.join("\n\n")
     end
 
-    def prepare_latex_field(text, multiline: false)
+    def prepare_multiline(text)
       return '' if text.nil? || text.empty?
-      if multiline
-        text.gsub("\r\n", "\n").gsub("\r", "\n").gsub("\n", " \\\\\\\\ ")
-      else
-        text
-      end
+      text.gsub("\r\n", "\n").gsub("\r", "\n").strip.gsub("\n", " \\\\\\\\ ")
     end
 
     def build_tex(fields)
-      template = File.read(TEMPLATE_PATH)
+      tex = File.read(TEMPLATE_PATH)
 
-      fromname    = fields['fromname'].to_s
-      fromaddress = prepare_latex_field(fields['fromaddress'].to_s, multiline: true)
-      fromphone   = fields['fromphone'].to_s
-      fromemail   = fields['fromemail'].to_s
-      recipient   = prepare_latex_field(fields['recipient'].to_s, multiline: true)
-      subject     = fields['subject'].to_s
-      opening     = fields['opening'].to_s
-      body        = fields['body'].to_s.gsub("\r\n", "\n").gsub("\r", "\n")
-      closing     = fields['closing'].to_s
-      enclosures  = fields['enclosures'].to_s
-      signature   = fields['signature'].to_s
-      signature   = fromname if signature.empty?
+      signature = fields['signature'].to_s
+      signature = fields['fromname'].to_s if signature.empty?
 
-      tex = template.dup
-      tex.sub!("\\setkomavar{fromname}{}",    "\\setkomavar{fromname}{#{fromname}}")
-      tex.sub!("\\setkomavar{fromaddress}{}", "\\setkomavar{fromaddress}{#{fromaddress}}")
-      tex.sub!("\\setkomavar{fromphone}{}",   "\\setkomavar{fromphone}{#{fromphone}}")
-      tex.sub!("\\setkomavar{fromemail}{}",   "\\setkomavar{fromemail}{#{fromemail}}")
-      tex.sub!("\\setkomavar{signature}{}",   "\\setkomavar{signature}{#{signature}}")
-      tex.sub!("\\begin{letter}{}",           "\\begin{letter}{#{recipient}}")
-      tex.sub!("\\setkomavar{subject}{}",     "\\setkomavar{subject}{#{subject}}")
-      tex.sub!("\\opening{}",                 "\\opening{#{opening}}")
+      enclosures = fields['enclosures'].to_s.strip
+      encl_line = enclosures.empty? ? '' : "\\encl{#{enclosures}}"
 
-      # Insert body between opening and closing
-      tex.sub!("\\closing{Mit freundlichen Grüßen}", "#{body}\n\n  \\closing{#{closing}}")
+      # Build \includepdf lines for attachments
+      attachments = fields['attachments'] || []
+      attachment_lines = attachments.map { |a| "\\includepdf[pages=-]{#{a['filename']}}" }.join("\n")
 
-      # Handle enclosures
-      if enclosures.strip.empty?
-        tex.sub!("% \\encl{}", '')
-      else
-        tex.sub!("% \\encl{}", "\\encl{#{enclosures}}")
+      replacements = {
+        '%%FROMNAME%%'    => fields['fromname'].to_s,
+        '%%FROMADDRESS%%' => prepare_multiline(fields['fromaddress'].to_s),
+        '%%FROMPHONE%%'   => fields['fromphone'].to_s,
+        '%%FROMEMAIL%%'   => fields['fromemail'].to_s,
+        '%%YOURREF%%'     => prepare_multiline(fields['yourref'].to_s),
+        '%%SIGNATURE%%'   => signature,
+        '%%RECIPIENT%%'   => prepare_multiline(fields['recipient'].to_s),
+        '%%SUBJECT%%'     => fields['subject'].to_s,
+        '%%OPENING%%'     => fields['opening'].to_s,
+        '%%BODY%%'        => prepare_body(fields['body'].to_s),
+        '%%CLOSING%%'     => fields['closing'].to_s,
+        '%%ENCLOSURES%%'  => encl_line,
+        '%%ATTACHMENTS%%' => attachment_lines,
+      }
+
+      replacements.each do |placeholder, value|
+        if value.strip.empty?
+          # Remove entire lines containing only this placeholder (with optional surrounding whitespace/commands)
+          tex.gsub!(/^[^\n]*#{Regexp.escape(placeholder)}[^\n]*\n?/, '')
+        else
+          tex.gsub!(placeholder) { value }
+        end
       end
-
       tex
+    end
+
+    def extract_errors(log)
+      lines = log.lines
+      errors = []
+      lines.each_with_index do |line, i|
+        if line.match?(/^!/) || line.match?(/^l\.\d+/) || line.match?(/LaTeX Error/) || line.match?(/Emergency stop/)
+          # Include surrounding context
+          from = [i - 2, 0].max
+          to = [i + 3, lines.length - 1].min
+          errors.concat(lines[from..to])
+          errors << "---\n"
+        end
+      end
+      return errors.join if errors.any?
+      # Fallback: return last 40 lines if no specific errors found
+      lines.last(40).join
     end
 
     def compile_pdf(fields)
@@ -117,16 +160,21 @@ class LetterApp < Sinatra::Base
         tex_path = File.join(dir, 'letter.tex')
         File.write(tex_path, tex_content)
 
-        # Run pdflatex twice for references
+        # Copy attachment PDFs into temp dir so pdflatex can find them
+        (fields['attachments'] || []).each do |att|
+          src = File.join(UPLOADS_DIR, fields['id'].to_s, att['filename'])
+          FileUtils.cp(src, dir) if File.exist?(src)
+        end
+
         2.times do
-          stdout, stderr, status = Open3.capture3(
+          _stdout, stderr, status = Open3.capture3(
             'pdflatex', '-interaction=nonstopmode', '-halt-on-error', 'letter.tex',
             chdir: dir
           )
           unless status.success?
             log_path = File.join(dir, 'letter.log')
             log_content = File.exist?(log_path) ? File.read(log_path) : stderr
-            return { error: true, log: log_content }
+            return { error: true, log: extract_errors(log_content) }
           end
         end
 
@@ -162,13 +210,50 @@ class LetterApp < Sinatra::Base
     LETTER_FIELDS.each { |f| @letter[f] = '' }
     @letter['closing'] = 'Mit freundlichen Grüßen'
     @letter['opening'] = 'Sehr geehrte Damen und Herren,'
+    @authors = load_authors
     erb :editor
   end
 
   get '/letters/:id' do
     @letter = load_letter(params[:id])
     halt 404, 'Letter not found' unless @letter
+    @authors = load_authors
     erb :editor
+  end
+
+  # --- Author routes ---
+
+  get '/authors' do
+    content_type :json
+    JSON.generate(load_authors)
+  end
+
+  post '/authors' do
+    authors = load_authors
+    author = { 'id' => SecureRandom.uuid }
+    AUTHOR_FIELDS.each { |f| author[f] = params[f].to_s }
+    authors << author
+    save_authors(authors)
+    content_type :json
+    JSON.generate(author)
+  end
+
+  put '/authors/:id' do
+    authors = load_authors
+    author = authors.find { |a| a['id'] == params[:id] }
+    halt 404, 'Author not found' unless author
+    AUTHOR_FIELDS.each { |f| author[f] = params[f].to_s }
+    save_authors(authors)
+    content_type :json
+    JSON.generate(author)
+  end
+
+  delete '/authors/:id' do
+    authors = load_authors
+    authors.reject! { |a| a['id'] == params[:id] }
+    save_authors(authors)
+    content_type :json
+    JSON.generate({ deleted: true })
   end
 
   post '/letters' do
@@ -194,14 +279,55 @@ class LetterApp < Sinatra::Base
     JSON.generate({ deleted: true })
   end
 
+  # --- Attachment routes ---
+
+  post '/letters/:id/attachments' do
+    letter = load_letter(params[:id])
+    halt 404, 'Letter not found' unless letter
+
+    file = params[:file]
+    halt 400, 'No file uploaded' unless file && file[:tempfile]
+    halt 400, 'Only PDF files allowed' unless file[:filename] =~ /\.pdf\z/i
+
+    # Sanitize filename: keep only safe chars
+    safe_name = File.basename(file[:filename]).gsub(/[^a-zA-Z0-9._-]/, '_')
+    upload_dir = letter_uploads_dir(params[:id])
+    dest = File.join(upload_dir, safe_name)
+    FileUtils.cp(file[:tempfile].path, dest)
+
+    letter['attachments'] ||= []
+    letter['attachments'] << { 'filename' => safe_name, 'original' => file[:filename] }
+    File.write(File.join(data_dir, "#{params[:id]}.json"), JSON.pretty_generate(letter))
+
+    content_type :json
+    JSON.generate(letter)
+  end
+
+  delete '/letters/:id/attachments/:filename' do
+    letter = load_letter(params[:id])
+    halt 404, 'Letter not found' unless letter
+
+    filename = params[:filename]
+    letter['attachments'] ||= []
+    letter['attachments'].reject! { |a| a['filename'] == filename }
+    File.write(File.join(data_dir, "#{params[:id]}.json"), JSON.pretty_generate(letter))
+
+    # Remove file from disk
+    path = File.join(UPLOADS_DIR, params[:id], filename)
+    File.delete(path) if File.exist?(path)
+
+    content_type :json
+    JSON.generate(letter)
+  end
+
   post '/letters/:id/compile' do
     letter = load_letter(params[:id])
     halt 404, 'Letter not found' unless letter
     result = compile_pdf(letter)
     if result[:error]
       status 422
-      content_type :text
-      result[:log]
+      content_type :json
+      JSON.generate({ error: true, log: result[:log] })
     else
       content_type 'application/pdf'
       attachment "letter-#{params[:id]}.pdf"
@@ -213,8 +339,8 @@ class LetterApp < Sinatra::Base
     result = compile_pdf(fields_from_params)
     if result[:error]
       status 422
-      content_type :text
-      result[:log]
+      content_type :json
+      JSON.generate({ error: true, log: result[:log] })
     else
       content_type 'application/pdf'
       result[:pdf]

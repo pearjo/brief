@@ -1,6 +1,30 @@
 <div class="editor-page">
   <form id="letter-form" class="letter-paper">
 
+    <!-- Author Selector -->
+    <div class="author-selector">
+      <div class="field-row" style="display:flex; align-items:flex-end; gap:1rem;">
+        <div class="field" style="flex:1">
+          <label for="author-select">Absender</label>
+          <select id="author-select">
+            <option value="">Manuell eingeben</option>
+            <% @authors.each do |author| %>
+              <option value="<%= author['id'] %>"
+                data-fromname="<%= author['fromname'] %>"
+                data-fromaddress="<%= author['fromaddress'] %>"
+                data-fromphone="<%= author['fromphone'] %>"
+                data-fromemail="<%= author['fromemail'] %>"
+              ><%= author['fromname'] %></option>
+            <% end %>
+          </select>
+        </div>
+        <div style="display:flex; gap:0.4rem; padding-bottom:0.8rem;">
+          <button type="button" class="btn btn-small btn-secondary" id="btn-save-author" title="Aktuellen Absender speichern">+ Speichern</button>
+          <button type="button" class="btn btn-small btn-danger" id="btn-delete-author" title="Absender löschen" style="display:none">Löschen</button>
+        </div>
+      </div>
+    </div>
+
     <!-- Sender (Letterhead) -->
     <div class="sender-block">
       <div class="field-row">
@@ -37,11 +61,15 @@
       </div>
     </div>
 
-    <!-- Subject -->
-    <div class="subject-block">
+    <!-- Subject & Your Ref -->
+    <div class="field-row two-col">
       <div class="field">
         <label for="subject">Betreff</label>
         <input type="text" id="subject" name="subject" value="<%= @letter['subject'] %>" placeholder="Betreff des Briefes">
+      </div>
+      <div class="field">
+        <label for="yourref">Ihr Zeichen</label>
+        <textarea id="yourref" name="yourref" rows="2" placeholder="Aktenzeichen / Referenz"><%= @letter['yourref'] %></textarea>
       </div>
     </div>
 
@@ -88,6 +116,27 @@
       </div>
     </div>
 
+    <!-- Attachments -->
+    <div class="attachments-block">
+      <label class="toggle-label" style="margin-bottom:0.6rem">
+        PDF-Anhänge
+      </label>
+      <div class="attachments-list" id="attachments-list">
+        <% (@letter['attachments'] || []).each do |att| %>
+          <div class="attachment-item" data-filename="<%= att['filename'] %>">
+            <span class="attachment-name"><%= att['original'] || att['filename'] %></span>
+            <button type="button" class="btn btn-small btn-danger" onclick="removeAttachment('<%= att['filename'] %>')">Entfernen</button>
+          </div>
+        <% end %>
+      </div>
+      <div class="attachment-upload">
+        <label class="btn btn-small btn-secondary" id="upload-label">
+          + PDF hinzufügen
+          <input type="file" id="attachment-input" accept=".pdf" style="display:none" multiple>
+        </label>
+      </div>
+    </div>
+
     <hr class="divider">
 
     <!-- Actions -->
@@ -109,6 +158,17 @@
       <button type="button" class="btn btn-small" onclick="closePdfPreview()">Schließen</button>
     </div>
     <iframe id="pdf-iframe" class="pdf-iframe"></iframe>
+  </div>
+
+  <!-- Error Modal -->
+  <div id="error-modal" class="error-modal" style="display:none">
+    <div class="error-modal-content">
+      <div class="error-modal-header">
+        <span>Kompilierungsfehler</span>
+        <button type="button" class="btn btn-small" onclick="closeErrorModal()">Schließen</button>
+      </div>
+      <pre id="error-modal-log" class="error-modal-log"></pre>
+    </div>
   </div>
 
   <!-- Status Messages -->

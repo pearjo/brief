@@ -15,13 +15,16 @@ Briefeditor is a self-hosted LaTeX letter editor. Users fill in form fields in a
 ## Key Design Decisions
 
 ### Template Injection
-The app does NOT use ERB-style placeholders in the template. Instead, it uses `String#sub!` to replace the empty `\setkomavar{}` and `\begin{letter}{}` calls in `template.tex` with user-provided values. This means the template must keep those exact empty patterns intact.
+The template uses explicit `%%PLACEHOLDER%%` markers (e.g. `%%FROMNAME%%`, `%%BODY%%`, `%%CLOSING%%`). The `build_tex` method does a simple `gsub` for each placeholder. This is independent of LaTeX syntax — the template can be freely restructured as long as the `%%...%%` markers are present.
 
 ### No LaTeX Escaping on User Input
 User input for the letter body is passed through to LaTeX as-is. This is intentional — the formatting toolbar inserts raw LaTeX commands (`\textbf{}`, `\textit{}`, etc.) that must survive to compilation. Users are family members, not adversarial.
 
 ### Multiline Fields
-Address fields (sender, recipient) convert newlines to `\\\\` (LaTeX line breaks) via `prepare_latex_field`. The body textarea preserves newlines as-is for LaTeX paragraph handling.
+Address fields (sender, recipient) convert newlines to `\\\\` (LaTeX line breaks) via `prepare_multiline`. The body textarea preserves newlines as-is for LaTeX paragraph handling.
+
+### Author Profiles
+Author profiles (sender presets) are stored in `data/authors.json` as an array. Each author has an `id` plus the sender fields (`fromname`, `fromaddress`, `fromphone`, `fromemail`). The editor has a dropdown to select an author and pre-fill the sender block. Authors can be saved/updated/deleted from the editor UI. CRUD routes: `GET/POST /authors`, `PUT/DELETE /authors/:id`.
 
 ## UI Design
 
@@ -44,6 +47,10 @@ Address fields (sender, recipient) convert newlines to `\\\\` (LaTeX line breaks
 | DELETE | `/letters/:id` | Delete a letter |
 | POST | `/letters/:id/compile` | Compile saved letter to PDF |
 | POST | `/compile` | Compile unsaved letter (preview) |
+| GET | `/authors` | List all author profiles (JSON) |
+| POST | `/authors` | Create new author profile |
+| PUT | `/authors/:id` | Update author profile |
+| DELETE | `/authors/:id` | Delete author profile |
 
 ## Letter Fields
 
@@ -62,6 +69,12 @@ Address fields (sender, recipient) convert newlines to `\\\\` (LaTeX line breaks
 docker compose up --build
 # App available at http://localhost:4567
 ```
+
+## Git Conventions
+
+- Commit title (first line) must be **50 characters or fewer**
+- Use imperative mood ("Add feature" not "Added feature")
+- Details go in the commit body, separated by a blank line
 
 ## Common Modifications
 

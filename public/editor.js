@@ -13,8 +13,8 @@ function createToolbar() {
     '<button type="button" class="toolbar-btn" data-action="bold" title="Fett"><b>B</b></button>' +
     '<button type="button" class="toolbar-btn" data-action="italic" title="Kursiv"><i>I</i></button>' +
     '<button type="button" class="toolbar-btn" data-action="underline" title="Unterstrichen"><u>U</u></button>' +
-    '<button type="button" class="toolbar-btn" data-action="list" title="Aufzählung">&#8226; Liste</button>' +
-    '<button type="button" class="toolbar-btn" data-action="linebreak" title="Zeilenumbruch">&#8629; Umbruch</button>';
+    '<button type="button" class="toolbar-btn" data-action="smallcaps" title="Kapitälchen" style="font-variant:small-caps">Sc</button>' +
+    '<button type="button" class="toolbar-btn" data-action="list" title="Aufzählung">&#8226; Liste</button>';
   slot.appendChild(toolbar);
 
   toolbar.addEventListener('mousedown', function (e) {
@@ -30,8 +30,8 @@ function createToolbar() {
       case 'bold':      insertLatex('\\textbf{', '}'); break;
       case 'italic':    insertLatex('\\textit{', '}'); break;
       case 'underline': insertLatex('\\underline{', '}'); break;
+      case 'smallcaps': insertLatex('\\textsc{', '}'); break;
       case 'list':      insertLatexList(); break;
-      case 'linebreak': insertLineBreak(); break;
     }
   });
 }
@@ -126,6 +126,40 @@ document.addEventListener('DOMContentLoaded', function () {
     });
   }
 
+  // === Author Selector ===
+  var authorSelect = document.getElementById('author-select');
+  var btnSaveAuthor = document.getElementById('btn-save-author');
+  var btnDeleteAuthor = document.getElementById('btn-delete-author');
+
+  if (authorSelect) {
+    authorSelect.addEventListener('change', function () {
+      var opt = this.options[this.selectedIndex];
+      if (this.value) {
+        document.getElementById('fromname').value = opt.dataset.fromname || '';
+        document.getElementById('fromaddress').value = opt.dataset.fromaddress || '';
+        document.getElementById('fromphone').value = opt.dataset.fromphone || '';
+        document.getElementById('fromemail').value = opt.dataset.fromemail || '';
+        btnDeleteAuthor.style.display = '';
+      } else {
+        btnDeleteAuthor.style.display = 'none';
+      }
+    });
+  }
+
+  if (btnSaveAuthor) {
+    btnSaveAuthor.addEventListener('click', saveAuthor);
+  }
+
+  if (btnDeleteAuthor) {
+    btnDeleteAuthor.addEventListener('click', deleteAuthor);
+  }
+
+  // === Attachment Upload ===
+  var attachInput = document.getElementById('attachment-input');
+  if (attachInput) {
+    attachInput.addEventListener('change', uploadAttachments);
+  }
+
   // === Button Handlers ===
   var btnSave = document.getElementById('btn-save');
   if (btnSave) btnSave.addEventListener('click', saveLetter);
@@ -199,37 +233,196 @@ async function saveLetter() {
   }
 }
 
-// === PDF Preview ===
+// === Author Management ===
 
-async function previewPdf() {
-  var data = getFormData();
-  var params = new URLSearchParams(data);
-
-  showStatus('PDF wird erstellt...', 'success');
+async function saveAuthor() {
+  var select = document.getElementById('author-select');
+  var selectedId = select.value;
+  var data = new URLSearchParams({
+    fromname: document.getElementById('fromname').value,
+    fromaddress: document.getElementById('fromaddress').value,
+    fromphone: document.getElementById('fromphone').value,
+    fromemail: document.getElementById('fromemail').value
+  });
 
   try {
-    var url;
-    if (window.letterId) {
-      await saveLetter();
-      url = '/letters/' + window.letterId + '/compile';
+    var url, method;
+    if (selectedId) {
+      url = '/authors/' + selectedId;
+      method = 'PUT';
     } else {
-      url = '/compile';
+      url = '/authors';
+      method = 'POST';
     }
 
     var resp = await fetch(url, {
-      method: 'POST',
+      method: method,
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: window.letterId ? '' : params.toString()
+      body: data.toString()
     });
+    if (!resp.ok) throw new Error('Speichern fehlgeschlagen');
 
-    if (!resp.ok) {
-      var errorText = await resp.text();
-      throw new Error(errorText.substring(0, 300));
+    var author = await resp.json();
+
+    if (selectedId) {
+      // Update existing option
+      var opt = select.querySelector('option[value="' + selectedId + '"]');
+      if (opt) {
+        opt.textContent = author.fromname;
+        opt.dataset.fromname = author.fromname;
+        opt.dataset.fromaddress = author.fromaddress;
+        opt.dataset.fromphone = author.fromphone;
+        opt.dataset.fromemail = author.fromemail;
+      }
+    } else {
+      // Add new option and select it
+      var newOpt = document.createElement('option');
+      newOpt.value = author.id;
+      newOpt.textContent = author.fromname;
+      newOpt.dataset.fromname = author.fromname;
+      newOpt.dataset.fromaddress = author.fromaddress;
+      newOpt.dataset.fromphone = author.fromphone;
+      newOpt.dataset.fromemail = author.fromemail;
+      select.appendChild(newOpt);
+      select.value = author.id;
+      document.getElementById('btn-delete-author').style.display = '';
     }
 
-    var blob = await resp.blob();
-    var blobUrl = URL.createObjectURL(blob);
+    showStatus('Absender gespeichert', 'success');
+  } catch (e) {
+    showStatus('Fehler: ' + e.message, 'error');
+  }
+}
 
+async function deleteAuthor() {
+  var select = document.getElementById('author-select');
+  if (!select.value) return;
+  if (!confirm('Absender wirklich löschen?')) return;
+
+  try {
+    var resp = await fetch('/authors/' + select.value, { method: 'DELETE' });
+    if (!resp.ok) throw new Error('Löschen fehlgeschlagen');
+
+    var opt = select.querySelector('option[value="' + select.value + '"]');
+    if (opt) opt.remove();
+    select.value = '';
+    document.getElementById('btn-delete-author').style.display = 'none';
+    showStatus('Absender gelöscht', 'success');
+  } catch (e) {
+    showStatus('Fehler: ' + e.message, 'error');
+  }
+}
+
+// === Attachment Management ===
+
+async function uploadAttachments() {
+  var input = document.getElementById('attachment-input');
+  if (!input.files.length) return;
+
+  // Must save first to have a letter ID
+  if (!window.letterId) {
+    await saveLetter();
+    if (!window.letterId) {
+      showStatus('Bitte zuerst den Brief speichern', 'error');
+      return;
+    }
+  }
+
+  for (var i = 0; i < input.files.length; i++) {
+    var file = input.files[i];
+    var formData = new FormData();
+    formData.append('file', file);
+
+    try {
+      var resp = await fetch('/letters/' + window.letterId + '/attachments', {
+        method: 'POST',
+        body: formData
+      });
+      if (!resp.ok) {
+        var errText = await resp.text();
+        throw new Error(errText);
+      }
+
+      var letter = await resp.json();
+      renderAttachments(letter.attachments || []);
+      showStatus('Anhang hinzugefügt', 'success');
+    } catch (e) {
+      showStatus('Upload-Fehler: ' + e.message, 'error');
+    }
+  }
+
+  input.value = '';
+}
+
+async function removeAttachment(filename) {
+  if (!window.letterId) return;
+
+  try {
+    var resp = await fetch('/letters/' + window.letterId + '/attachments/' + encodeURIComponent(filename), {
+      method: 'DELETE'
+    });
+    if (!resp.ok) throw new Error('Löschen fehlgeschlagen');
+
+    var letter = await resp.json();
+    renderAttachments(letter.attachments || []);
+    showStatus('Anhang entfernt', 'success');
+  } catch (e) {
+    showStatus('Fehler: ' + e.message, 'error');
+  }
+}
+
+function renderAttachments(attachments) {
+  var list = document.getElementById('attachments-list');
+  list.innerHTML = '';
+  attachments.forEach(function (att) {
+    var div = document.createElement('div');
+    div.className = 'attachment-item';
+    div.dataset.filename = att.filename;
+    div.innerHTML =
+      '<span class="attachment-name">' + (att.original || att.filename) + '</span>' +
+      '<button type="button" class="btn btn-small btn-danger" onclick="removeAttachment(\'' +
+      att.filename.replace(/'/g, "\\'") + '\')">Entfernen</button>';
+    list.appendChild(div);
+  });
+}
+
+// === PDF Preview ===
+
+async function compilePdf() {
+  var data = getFormData();
+  var params = new URLSearchParams(data);
+
+  var url;
+  if (window.letterId) {
+    await saveLetter();
+    url = '/letters/' + window.letterId + '/compile';
+  } else {
+    url = '/compile';
+  }
+
+  var resp = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: window.letterId ? '' : params.toString()
+  });
+
+  if (!resp.ok) {
+    var errData = await resp.json().catch(function () { return { log: 'Unbekannter Fehler' }; });
+    showErrorModal(errData.log || 'Kompilierung fehlgeschlagen');
+    return null;
+  }
+
+  return await resp.blob();
+}
+
+async function previewPdf() {
+  showStatus('PDF wird erstellt...', 'success');
+
+  try {
+    var blob = await compilePdf();
+    if (!blob) return;
+
+    var blobUrl = URL.createObjectURL(blob);
     var preview = document.getElementById('pdf-preview');
     var iframe = document.getElementById('pdf-iframe');
     iframe.src = blobUrl;
@@ -253,34 +446,13 @@ function closePdfPreview() {
 // === PDF Download ===
 
 async function downloadPdf() {
-  var data = getFormData();
-  var params = new URLSearchParams(data);
-
   showStatus('PDF wird erstellt...', 'success');
 
   try {
-    var url;
-    if (window.letterId) {
-      await saveLetter();
-      url = '/letters/' + window.letterId + '/compile';
-    } else {
-      url = '/compile';
-    }
+    var blob = await compilePdf();
+    if (!blob) return;
 
-    var resp = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: window.letterId ? '' : params.toString()
-    });
-
-    if (!resp.ok) {
-      var errorText = await resp.text();
-      throw new Error(errorText.substring(0, 300));
-    }
-
-    var blob = await resp.blob();
     var blobUrl = URL.createObjectURL(blob);
-
     var a = document.createElement('a');
     a.href = blobUrl;
     a.download = 'brief.pdf';
@@ -293,6 +465,19 @@ async function downloadPdf() {
   } catch (e) {
     showStatus('PDF-Fehler: ' + e.message, 'error');
   }
+}
+
+// === Error Modal ===
+
+function showErrorModal(logText) {
+  var modal = document.getElementById('error-modal');
+  var log = document.getElementById('error-modal-log');
+  log.textContent = logText;
+  modal.style.display = 'flex';
+}
+
+function closeErrorModal() {
+  document.getElementById('error-modal').style.display = 'none';
 }
 
 // === Delete Letter (from list page) ===
